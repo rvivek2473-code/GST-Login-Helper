@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GST Login Helper</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="lib/xlsx.full.min.js" defer></script>
+</head>
+<body data-theme="light">
+
+<!-- ═══ SETUP VIEW ═══ -->
+<div id="setupView" class="auth-view hidden">
+  <div class="auth-logo">
+    <div class="auth-icon-wrap"><svg width="28" height="30" viewBox="0 0 22 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M11 1 L21 5.5 L21 13 C21 18.5 11 23 11 23 C11 23 1 18.5 1 13 L1 5.5 Z" fill="#254f7e" stroke="#6aa3ce" stroke-width="1"/>
+          <polygon points="13,5 8,13 11.5,13 8,20 16,11 12.5,11 16,5" fill="#f97316"/>
+        </svg></div>
+    <div class="auth-title">GST Login Helper</div>
+    <div class="auth-sub">First-time setup</div>
+  </div>
+  <div id="setupPasswordStep">
+    <div class="form-group">
+      <label class="form-label">Master Password</label>
+      <div class="input-wrap"><input id="setupPassword" type="password" class="form-input" placeholder="Min 8 chars · upper · lower · number · symbol"><button type="button" class="input-eye" data-target="setupPassword">👁</button></div>
+      <div id="setupPasswordStrength" class="pw-strength-bar hidden"><div id="setupPasswordStrengthFill" class="pw-strength-fill"></div></div>
+      <div id="setupPasswordStrengthLabel" class="pw-strength-label"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Confirm Password</label>
+      <div class="input-wrap"><input id="setupPasswordConfirm" type="password" class="form-input" placeholder="Repeat password"><button type="button" class="input-eye" data-target="setupPasswordConfirm">👁</button></div>
+    </div>
+    <p id="setupMsg" class="form-msg" style="margin-top:8px"></p>
+    <div class="btn-row" style="margin-top:14px">
+      <button id="setupBackBtn" class="btn btn-ghost">← Back</button>
+      <button id="setupBtn" class="btn btn-primary">Initialize Vault</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ UNLOCK VIEW ═══ -->
+<div id="unlockView" class="auth-view hidden">
+  <div class="auth-logo">
+    <div class="auth-icon-wrap locked"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg></div>
+    <div class="auth-title">GST Login Helper</div>
+    <div class="auth-sub">Vault is locked</div>
+  </div>
+  <div class="form-group">
+    <label class="form-label">Master Password</label>
+    <div class="input-wrap"><input id="unlockPassword" type="password" class="form-input" placeholder="Enter master password" autocomplete="current-password"><button type="button" class="input-eye" data-target="unlockPassword">👁</button></div>
+  </div>
+  <div id="unlockLockoutBar" class="lockout-bar hidden">
+    <span id="unlockLockoutMsg">Too many attempts. Try again in <strong id="unlockCountdown">0:00</strong></span>
+  </div>
+  <p id="unlockMsg" class="form-msg"></p>
+  <button id="unlockBtn" class="btn btn-primary w-full">Unlock</button>
+</div>
+
+<!-- ═══ MAIN VIEW ═══ -->
+<div id="mainView" class="hidden">
+  <header class="app-header">
+    <div class="header-brand">
+      <div class="header-logo-wrap">
+        <svg width="20" height="22" viewBox="0 0 22 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M11 1 L21 5.5 L21 13 C21 18.5 11 23 11 23 C11 23 1 18.5 1 13 L1 5.5 Z" fill="#254f7e" stroke="#6aa3ce" stroke-width="1"/>
+          <polygon points="13,5 8,13 11.5,13 8,20 16,11 12.5,11 16,5" fill="#f97316"/>
+        </svg>
+      </div>
+      <div class="header-text">
+        <div class="header-title">GST Login Helper</div>
+        <div class="header-sub">Secure. Fast. Automated.</div>
+        <div class="header-credit">
+  by <span class="credit-name">Punit & Vivek</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div id="statusDot" class="status-dot info"></div>
+      <button id="lockBtn" class="hdr-btn" title="Lock vault">🔒</button>
+    </div>
+  </header>
+
+  <nav class="tab-bar">
+    <button class="tab-btn active" data-tab="entities">🏢 &nbsp;Entities</button>
+    <button class="tab-btn" data-tab="settings">⚙️ &nbsp;Settings</button>
+  </nav>
+
+  <!-- Entities Tab -->
+  <div id="tab-entities" class="tab-panel">
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <span class="search-icon-inner">🔍</span>
+        <input id="searchInput" type="text" class="search-field" placeholder="Search name, GSTIN, group…">
+      </div>
+      <button id="addEntityBtn" class="btn btn-accent btn-sm">+ Add</button>
+    </div>
+    <div class="stats-bar">
+      <span id="statsEntities" class="stat-chip">0 entities</span>
+      <span class="stat-sep">※</span>
+      <span id="statsGroups" class="stat-chip">0 groups</span>
+    </div>
+    <div id="entityList" class="entity-list"></div>
+    <div class="status-footer">
+      <div id="statusDot2" class="status-dot info"></div>
+      <span id="statusText" class="status-text">Ready</span>
+    </div>
+  </div>
+
+  <!-- Settings Tab -->
+  <div id="tab-settings" class="tab-panel hidden">
+    <div class="settings-scroll">
+
+      <!-- Security section -->
+      <div class="settings-section">
+        <div class="settings-section-label">Security</div>
+
+        <div class="settings-row">
+          <div class="settings-label-wrap">
+            <span class="settings-label">Master Password</span>
+            <span id="protectionSubtext" class="pill-badge on">On</span>
+          </div>
+          <button id="toggleProtectionBtn" class="btn btn-ghost btn-xs">Change</button>
+        </div>
+
+        <div class="row-divider"></div>
+
+        <!-- Auto-lock -->
+        <div class="settings-row">
+          <span class="settings-label">Auto-lock</span>
+          <select id="autoLockSelect" class="form-input form-input-sm" style="width:150px">
+            <option value="-2">On popup close</option>
+            <option value="-1">On browser close</option>
+          </select>
+        </div>
+
+        <div class="row-divider"></div>
+
+        <!-- Change master password -->
+        <div class="settings-row" style="cursor:pointer" id="changePasswordToggleRow">
+          <span class="settings-label">Change Password</span>
+          <span id="changePasswordArrow" class="toggle-arrow"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+        </div>
+        <div id="changePasswordSection" class="inline-panel hidden">
+          <div class="form-group">
+            <label class="form-label">Old Password</label>
+            <div class="input-wrap"><input id="oldMasterPassword" type="password" class="form-input form-input-sm"><button type="button" class="input-eye" data-target="oldMasterPassword">👁</button></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">New Password</label>
+            <div class="input-wrap"><input id="newMasterPassword" type="password" class="form-input form-input-sm"><button type="button" class="input-eye" data-target="newMasterPassword">👁</button></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm New</label>
+            <input id="confirmMasterPassword" type="password" class="form-input form-input-sm">
+          </div>
+          <p id="passwordMsg" class="form-msg"></p>
+          <button id="savePasswordBtn" class="btn btn-primary btn-sm">Update Password</button>
+        </div>
+      </div>
+
+      <!-- Action PIN section -->
+      <div class="settings-section">
+        <div class="settings-section-label">Action PIN</div>
+        <div class="settings-row">
+          <div class="settings-label-wrap">
+            <span class="settings-label">Button Lock PIN</span>
+            <span id="pinSubtext" class="pill-badge off">Off</span>
+          </div>
+          <button id="togglePinBtn" class="btn btn-ghost btn-xs">Enable</button>
+        </div>
+        <!-- PIN OFF: setup fields -->
+        <div id="pinSetupFields" class="inline-panel hidden">
+          <div style="font-size:11px;color:var(--text-s);margin-bottom:8px;line-height:1.5;">Set a PIN to lock action buttons on entity cards. Separate from master password.</div>
+          <div class="form-group">
+            <label class="form-label">Set PIN <span class="form-note">(4–8 digits)</span></label>
+            <div class="input-wrap"><input id="newPinInput" type="password" class="form-input form-input-sm" placeholder="Enter PIN" maxlength="8" inputmode="numeric"><button type="button" class="input-eye" data-target="newPinInput">👁</button></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm PIN</label>
+            <input id="confirmPinInput" type="password" class="form-input form-input-sm" placeholder="Repeat PIN" maxlength="8" inputmode="numeric">
+          </div>
+          <p id="pinSetupMsg" class="form-msg"></p>
+          <button id="savePinBtn" class="btn btn-primary btn-sm">Save PIN</button>
+        </div>
+        <!-- PIN ON: verify first, then show manage panel -->
+        <div id="pinVerifyFields" class="inline-panel hidden">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--navy)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span style="font-size:11.5px;color:var(--navy);font-weight:600;">Enter PIN to manage settings</span>
+          </div>
+          <div class="input-wrap" style="margin-bottom:8px;"><input id="managePinInput" type="password" class="form-input form-input-sm" placeholder="Enter PIN" maxlength="8" inputmode="numeric"><button type="button" class="input-eye" data-target="managePinInput">👁</button></div>
+          <div id="managePinLockout" class="lockout-bar hidden">Too many attempts. Try again in <strong id="managePinCountdown">0:00</strong></div>
+          <p id="managePinMsg" class="form-msg"></p>
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button id="cancelManagePinBtn" class="btn btn-ghost btn-xs">Cancel</button>
+            <button id="verifyManagePinBtn" class="btn btn-primary btn-xs">Verify</button>
+          </div>
+        </div>
+        <!-- PIN ON: after verified — lock list + change PIN -->
+        <div id="pinLocksPanel" class="inline-panel hidden">
+          <div class="inline-panel-title">Lock these buttons with PIN:</div>
+          <label class="pin-lock-row"><input type="checkbox" id="pinLockEye"> View credentials (👁)</label>
+          <label class="pin-lock-row"><input type="checkbox" id="pinLockEdit"> Edit entity (✏)</label>
+          <label class="pin-lock-row"><input type="checkbox" id="pinLockDelete"> Delete entity (🗑)</label>
+          <label class="pin-lock-row"><input type="checkbox" id="pinLockChangeExpired"> Change Expired Password</label>
+          <div class="row-divider"></div>
+          <div class="settings-row" style="cursor:pointer" id="changePinToggleRow">
+            <span class="settings-label" style="font-size:11.5px">Change PIN</span>
+            <span id="changePinArrow" class="toggle-arrow">▶</span>
+          </div>
+          <div id="changePinSection" class="hidden" style="margin-top:6px">
+            <div class="form-group">
+              <label class="form-label">New PIN <span class="form-note">(4–8 digits)</span></label>
+              <input id="changePinNewInput" type="password" class="form-input form-input-sm" placeholder="Enter new PIN" maxlength="8" inputmode="numeric">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirm New PIN</label>
+              <input id="changePinConfirmInput" type="password" class="form-input form-input-sm" placeholder="Repeat new PIN" maxlength="8" inputmode="numeric">
+            </div>
+            <p id="changePinMsg" class="form-msg"></p>
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button id="disablePinBtn" class="btn btn-danger btn-sm">Disable PIN</button>
+              <button id="savePinChangeBtn" class="btn btn-primary btn-sm">Update PIN</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Excel Integration -->
+      <div class="settings-section">
+        <div class="settings-section-label">Excel Integration</div>
+        <div id="linkedFileInfo" class="linked-chip hidden">
+          <span class="linked-icon">📎</span>
+          <span id="linkedFileName" class="linked-name">—</span>
+          <button id="unlinkFileBtn" class="chip-x">✕</button>
+        </div>
+        <div class="btn-stack">
+          <button id="linkExcelBtn"        class="btn btn-primary btn-sm w-full">📎 &nbsp;Link Excel File (auto-sync)</button>
+          <button id="refreshFromExcelBtn" class="btn btn-outline  btn-sm w-full">🔄 &nbsp;Refresh from Linked File<span id="excelSyncBadge" class="sync-badge hidden">Updated</span></button>
+          <button id="syncToExcelBtn"      class="btn btn-outline  btn-sm w-full">📥 &nbsp;Save Changes to Excel</button>
+        </div>
+        <div class="info-note" style="margin-top:8px">
+          ⓘ Excel file contains plain text credentials — keep your linked file in a secure location.
+        </div>
+        <p id="excelMsg" class="form-msg" style="margin-top:4px"></p>
+      </div>
+
+      <!-- Backup & Restore -->
+      <div class="settings-section">
+        <div class="settings-section-label">Backup &amp; Restore</div>
+        <div class="btn-stack">
+          <button id="exportBackupBtn" class="btn btn-outline btn-sm w-full">💾 &nbsp;Export Encrypted Backup (.json)</button>
+          <label class="btn btn-ghost btn-sm w-full lbl-btn">
+            📂 &nbsp;Import Backup (.json)
+            <input id="backupImportInput" type="file" accept=".json" style="display:none">
+          </label>
+        </div>
+        <p id="backupMsg" class="form-msg" style="margin-top:6px"></p>
+      </div>
+
+      <div class="settings-section">
+        <div style="display:flex;align-items:center;justify-content:space-between;background:#fff5f5;border:1.5px solid #fecaca;border-radius:9px;padding:8px 10px;">
+          <div>
+            <div style="font-size:11.5px;font-weight:700;color:#991b1b;">Clear Vault</div>
+            <div style="font-size:10px;color:#b91c1c;margin-top:1px;">Removes all entity records from extension only</div>
+          </div>
+          <button id="clearVaultBtn" style="display:flex;align-items:center;gap:4px;padding:5px 9px;font-size:11px;font-weight:600;background:#dc2626;color:#fff;border:none;border-radius:6px;cursor:pointer;flex-shrink:0;margin-left:8px;">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Credit -->
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ENTITY MODAL ═══ -->
+<div id="entityModal" class="modal hidden">
+  <div class="modal-backdrop" id="entityModalBackdrop"></div>
+  <div class="modal-sheet">
+    <div class="sheet-handle"></div>
+    <div class="modal-header">
+      <span id="entityModalTitle" class="modal-title">Add Entity</span>
+      <button id="closeEntityModal" class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-2col">
+        <div class="form-group">
+          <label class="form-label">Group Name <span class="form-note">(optional)</span></label>
+          <input id="editGroupName" type="text" class="form-input" placeholder="e.g. ABC Group">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Entity Name <span class="form-req">*</span></label>
+          <input id="editEntityName" type="text" class="form-input" placeholder="e.g. ABC Enterprises Pvt. Ltd.">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">GSTIN <span class="form-req">*</span> <span class="form-note">(exactly 15 characters)</span></label>
+        <input id="editGstin" type="text" class="form-input mono-input" placeholder="e.g. 27AABCU9603R1ZX" maxlength="15">
+        <div id="gstinHint" class="gstin-hint"></div>
+      </div>
+      <div class="form-2col">
+        <div class="form-group">
+          <label class="form-label">User ID</label>
+          <input id="editUsername" type="text" class="form-input" placeholder="GST portal User ID">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <div class="input-wrap"><input id="editPassword" type="password" class="form-input" placeholder="Password"><button type="button" class="input-eye" data-target="editPassword">👁</button></div>
+        </div>
+      </div>
+      <p id="editMsg" class="form-msg"></p>
+    </div>
+    <div class="modal-footer">
+      <button id="cancelEntityBtn" class="btn btn-ghost">Cancel</button>
+      <button id="saveEntityBtn"   class="btn btn-primary">Save Entity</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ DELETE MODAL ═══ -->
+<div id="deleteModal" class="modal modal-center hidden">
+  <div class="modal-backdrop" id="deleteModalBackdrop"></div>
+  <div class="confirm-dialog">
+    <div class="confirm-icon">🗑️</div>
+    <div class="confirm-title">Delete Entity?</div>
+    <div class="confirm-body"><strong id="deleteEntityName">this entity</strong> will be permanently removed. This cannot be undone.</div>
+    <div class="confirm-actions">
+      <button id="cancelDeleteBtn"  class="btn btn-ghost">Cancel</button>
+      <button id="confirmDeleteBtn" class="btn btn-danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ IMPORT BACKUP CONFIRM MODAL ═══ -->
+<div id="importConfirmModal" class="modal modal-center hidden">
+  <div class="modal-backdrop" id="importConfirmBackdrop"></div>
+  <div class="confirm-dialog">
+    <div class="confirm-icon">📂</div>
+    <div class="confirm-title">Import Backup?</div>
+    <div class="confirm-body">This will <strong>replace</strong> all <span id="importRecordCount">0</span> current records with the backup data. This cannot be undone.</div>
+    <div class="confirm-actions">
+      <button id="cancelImportBtn"  class="btn btn-ghost">Cancel</button>
+      <button id="confirmImportBtn" class="btn btn-danger">Replace &amp; Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ BACKUP EXPORT PASSWORD MODAL ═══ -->
+<div id="backupExportModal" class="modal modal-center hidden">
+  <div class="modal-backdrop" id="backupExportBackdrop"></div>
+  <div class="confirm-dialog" style="max-width:320px;text-align:left">
+    <div style="font-size:22px;margin-bottom:8px">🔐</div>
+    <div class="confirm-title" style="text-align:left">Set Backup Password</div>
+    <div style="font-size:12px;color:#4a6880;margin-bottom:12px;line-height:1.5">This password encrypts your backup file. You'll need it to restore.</div>
+    <div class="form-group">
+      <label class="form-label">Backup Password</label>
+      <div class="input-wrap"><input id="backupExportPassword" type="password" class="form-input form-input-sm" placeholder="Min 8 chars · upper · lower · number · symbol"><button type="button" class="input-eye" data-target="backupExportPassword">👁</button></div>
+      <div id="backupPwStrength" class="pw-strength-bar hidden"><div id="backupPwStrengthFill" class="pw-strength-fill"></div></div>
+      <div id="backupPwStrengthLabel" class="pw-strength-label"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Confirm Password</label>
+      <input id="backupExportPasswordConfirm" type="password" class="form-input form-input-sm" placeholder="Repeat password">
+    </div>
+    <p id="backupExportMsg" class="form-msg"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button id="cancelBackupExportBtn" class="btn btn-ghost btn-sm">Cancel</button>
+      <button id="confirmBackupExportBtn" class="btn btn-primary btn-sm">Encrypt &amp; Download</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ BACKUP IMPORT PASSWORD MODAL ═══ -->
+<div id="backupImportPasswordModal" class="modal modal-center hidden">
+  <div class="modal-backdrop" id="backupImportPasswordBackdrop"></div>
+  <div class="confirm-dialog" style="max-width:320px;text-align:left">
+    <div style="font-size:22px;margin-bottom:8px">🔓</div>
+    <div class="confirm-title" style="text-align:left">Enter Backup Password</div>
+    <div style="font-size:12px;color:#4a6880;margin-bottom:12px;line-height:1.5">This backup is encrypted. Enter the password used when it was created.</div>
+    <div class="form-group">
+      <label class="form-label">Backup Password</label>
+      <div class="input-wrap"><input id="backupImportPassword" type="password" class="form-input form-input-sm" placeholder="Enter backup password"><button type="button" class="input-eye" data-target="backupImportPassword">👁</button></div>
+    </div>
+    <p id="backupImportPasswordMsg" class="form-msg"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button id="cancelBackupImportPasswordBtn" class="btn btn-ghost btn-sm">Cancel</button>
+      <button id="confirmBackupImportPasswordBtn" class="btn btn-primary btn-sm">Decrypt</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ PIN PROMPT MODAL ═══ -->
+<div id="pinModal" class="modal modal-center hidden">
+  <div class="modal-backdrop" id="pinModalBackdrop"></div>
+  <div class="confirm-dialog" style="max-width:300px;text-align:left">
+    <div style="font-size:22px;margin-bottom:6px">🔢</div>
+    <div class="confirm-title" style="text-align:left" id="pinModalTitle">Enter Action PIN</div>
+    <div style="font-size:11.5px;color:#4a6880;margin-bottom:10px" id="pinModalDesc">Enter your PIN to continue.</div>
+    <div id="pinLockoutBar" class="lockout-bar hidden">
+      Too many attempts. Try again in <strong id="pinCountdown">0:00</strong>
+    </div>
+    <div class="form-group">
+      <div class="input-wrap"><input id="pinInput" type="password" class="form-input form-input-sm" placeholder="Enter PIN" maxlength="8" inputmode="numeric"><button type="button" class="input-eye" data-target="pinInput">👁</button></div>
+    </div>
+    <p id="pinMsg" class="form-msg"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+      <button id="cancelPinBtn" class="btn btn-ghost btn-sm">Cancel</button>
+      <button id="confirmPinBtn" class="btn btn-primary btn-sm">Verify</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CHANGE EXPIRED PASSWORD MODAL ═══ -->
+<div id="changeExpiredModal" class="modal hidden">
+  <div class="modal-backdrop" id="changeExpiredBackdrop"></div>
+  <div class="modal-sheet">
+    <div class="sheet-handle"></div>
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">Change Expired Password</div>
+        <div id="changeExpiredEntityName" style="font-size:11px;color:#4a6880;margin-top:1px"></div>
+      </div>
+      <button id="closeChangeExpiredModal" class="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-note" style="margin-bottom:10px">ⓘ Old &amp; confirm password are auto-filled. Enter only your new password.</div>
+      <div class="form-group">
+        <label class="form-label">Old Password <span class="form-req">*</span></label>
+        <div style="position:relative">
+          <input id="changeExpiredOldPass" type="password" class="form-input" disabled style="background:#f2f7fc;color:#8aa0b8;cursor:not-allowed;padding-right:32px">
+          <svg style="position:absolute;right:9px;top:50%;transform:translateY(-50%)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#b5cfe0" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div style="font-size:10px;color:#8aa0b8;margin-top:2px">Auto-filled · cannot be edited</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">New Password <span class="form-req">*</span></label>
+        <div class="input-wrap"><input id="changeExpiredNewPass" type="password" class="form-input" placeholder="Enter new GST portal password"><button type="button" class="input-eye" data-target="changeExpiredNewPass">👁</button></div>
+        <div style="font-size:10px;color:#8aa0b8;margin-top:2px">8–15 chars · number · special character · upper &amp; lower case</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm New Password <span class="form-req">*</span></label>
+        <div style="position:relative">
+          <input id="changeExpiredConfirmPass" type="password" class="form-input" disabled placeholder="Auto-filled when new password is entered" style="background:#f2f7fc;color:#8aa0b8;cursor:not-allowed;padding-right:32px">
+          <svg style="position:absolute;right:9px;top:50%;transform:translateY(-50%)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#b5cfe0" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div style="font-size:10px;color:#8aa0b8;margin-top:2px">Auto-filled · cannot be edited</div>
+      </div>
+      <div id="changeExpiredWrongPage" class="warn-banner hidden">
+        ⚠️ <strong>Wrong page detected.</strong> Please open the <em>Change Password</em> page on the GST portal first. No changes saved.
+      </div>
+      <p id="changeExpiredMsg" class="form-msg"></p>
+    </div>
+    <div class="modal-footer">
+      <button id="cancelChangeExpiredBtn" class="btn btn-ghost">Cancel</button>
+      <button id="confirmChangeExpiredBtn" class="btn btn-primary">Fill &amp; Change Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CLEAR VAULT CONFIRM MODAL ═══ -->
+<div id="clearVaultModal" class="modal modal-center hidden">
+  <div class="modal-backdrop" id="clearVaultBackdrop"></div>
+  <div class="confirm-dialog" style="max-width:310px;text-align:left">
+    <div style="font-size:28px;margin-bottom:8px;text-align:center">⚠️</div>
+    <div class="confirm-title" style="text-align:center">Clear All Entity Data?</div>
+    <div style="font-size:11.5px;color:#4a6880;line-height:1.6;margin-bottom:10px;text-align:center">This will permanently delete all entity records from this extension. Your linked Excel file will NOT be affected.</div>
+    <div style="background:#fff4ed;border:1px solid #fed7aa;border-radius:7px;padding:7px 10px;font-size:11px;color:#92400e;margin-bottom:14px;line-height:1.5;">
+      💡 <strong>Tip:</strong> Export a backup before clearing so you can restore later.
+      <button id="quickBackupBeforeClearBtn" style="display:block;margin-top:5px;font-size:10.5px;color:#185FA5;background:#E6F1FB;border:1px solid #B5D4F4;border-radius:4px;padding:2px 8px;cursor:pointer;font-weight:600;">Export Backup Now</button>
+    </div>
+    <div class="confirm-actions">
+      <button id="cancelClearVaultBtn" class="btn btn-ghost btn-sm">Cancel</button>
+      <button id="confirmClearVaultBtn" class="btn btn-danger btn-sm">Yes, Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CLEAR VAULT PASSWORD MODAL ═══ -->
+<div id="clearVaultPasswordModal" class="modal modal-center hidden">
+  <div class="modal-backdrop" id="clearVaultPasswordBackdrop"></div>
+  <div class="confirm-dialog" style="max-width:310px;text-align:left">
+    <div style="font-size:22px;margin-bottom:6px;text-align:center">🔐</div>
+    <div class="confirm-title" style="text-align:center">Confirm Master Password</div>
+    <div style="font-size:11.5px;color:#4a6880;margin-bottom:12px;text-align:center;line-height:1.5">Enter your master password to authorize clearing all entity data.</div>
+    <div class="form-group">
+      <label class="form-label">Master Password</label>
+      <div class="input-wrap"><input id="clearVaultPassword" type="password" class="form-input form-input-sm" placeholder="Enter master password"><button type="button" class="input-eye" data-target="clearVaultPassword">👁</button></div>
+    </div>
+    <p id="clearVaultPasswordMsg" class="form-msg"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button id="cancelClearVaultPasswordBtn" class="btn btn-ghost btn-sm">Cancel</button>
+      <button id="confirmClearVaultPasswordBtn" class="btn btn-danger btn-sm">Clear All Data</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="popup.js"></script>
+</body>
+</html>

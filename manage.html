@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>GST Login Helper — Management Console</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="manage.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-left">
+      <div class="hero-eyebrow">Management Console</div>
+      <h1 class="hero-title">GST Login Helper</h1>
+      <p class="hero-sub">Manage profiles and update your master password.</p>
+    </div>
+    <div id="syncBadge" class="badge">Not synced</div>
+  </header>
+
+  <!-- Unlock panel -->
+  <section id="unlockSection" class="card hidden">
+    <h2 class="card-title">Unlock Vault</h2>
+    <div class="form-row">
+      <input id="managePassword" type="password" class="input" placeholder="Enter master password" autocomplete="current-password">
+      <button id="manageUnlockBtn" class="btn btn-primary">Unlock</button>
+    </div>
+    <p id="manageUnlockMsg" class="note"></p>
+  </section>
+
+  <!-- Main content (shown after unlock) -->
+  <div id="contentSection" class="hidden">
+
+    <!-- Profiles table -->
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Saved Profiles <span id="profileCount" class="badge-count"></span></h2>
+        <input id="profileSearch" type="text" class="input input-sm" placeholder="Filter…" style="max-width:200px">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Group</th>
+              <th>Entity</th>
+              <th>GSTIN</th>
+              <th>User ID</th>
+            </tr>
+          </thead>
+          <tbody id="profilesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Change password -->
+    <section class="card">
+      <h2 class="card-title">Change Master Password</h2>
+      <div class="grid3">
+        <div class="form-group">
+          <label class="form-label">Current Password</label>
+          <input id="currentPassword" type="password" class="input" placeholder="Current password">
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <input id="newMasterPassword" type="password" class="input" placeholder="New password (min 6)">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm New</label>
+          <input id="confirmMasterPassword" type="password" class="input" placeholder="Confirm new password">
+        </div>
+      </div>
+      <button id="savePasswordBtn" class="btn btn-primary">Update Password</button>
+      <p id="passwordMsg" class="note" style="margin-top:8px"></p>
+    </section>
+
+  </div><!-- /contentSection -->
+</div>
+
+<script type="module" src="manage.js"></script>
+</body>
+</html>
